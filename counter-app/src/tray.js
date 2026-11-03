@@ -52,9 +52,9 @@ async function buildMenu(getInstalledPrinterNames) {
     {
       label: 'Restart',
       click: () => {
-        // The watchdog (src/watchdog.js) relaunches the app within ~5s of
-        // any exit, so "Quit" is really "restart" now — still confirmed so
-        // a stray click can't cause a pointless few-second printing gap.
+        // Relaunches itself (app.relaunch) so this works even if the watchdog
+        // (src/watchdog.js) isn't running; the watchdog is only a backstop for
+        // crashes. Confirmed so a stray click can't cause a pointless gap.
         const choice = dialog.showMessageBoxSync({
           type: 'question',
           buttons: ['Cancel', 'Restart'],
@@ -65,7 +65,8 @@ async function buildMenu(getInstalledPrinterNames) {
         });
         if (choice === 1) {
           logger.info('Restart via tray menu (confirmed).');
-          app.quit();
+          app.relaunch();
+          app.exit(0);
         }
       },
     },

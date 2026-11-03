@@ -6,6 +6,7 @@ const els = {
   connectionDot: document.getElementById('connection-dot'),
   restaurantSelect: document.getElementById('restaurant-select'),
   orderNumber: document.getElementById('order-number'),
+  platformOptions: document.getElementById('platform-options'),
   itemSearch: document.getElementById('item-search'),
   itemResults: document.getElementById('item-results'),
   sizeOptions: document.getElementById('size-options'),
@@ -27,6 +28,10 @@ let menuItems = [];
 let selectedRestaurant = null;
 let selectedMenuItem = null;
 let selectedSize = null;
+// Which aggregator the order came from — drives the ticket header/footer.
+// Required, like restaurant and order number.
+const PLATFORMS = ['Zomato', 'Swiggy'];
+let selectedPlatform = null;
 let qty = 1;
 // Items added to the order being built: [{ name, size, qty, note }]
 let cart = [];
@@ -109,6 +114,23 @@ els.restaurantSelect.addEventListener('change', () => {
 });
 els.orderNumber.addEventListener('input', updateSubmitButtonState);
 
+function renderPlatformOptions() {
+  els.platformOptions.innerHTML = '';
+  for (const platform of PLATFORMS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.role = 'radio';
+    btn.textContent = platform;
+    btn.setAttribute('aria-checked', String(platform === selectedPlatform));
+    btn.addEventListener('click', () => {
+      selectedPlatform = platform;
+      renderPlatformOptions();
+      updateSubmitButtonState();
+    });
+    els.platformOptions.appendChild(btn);
+  }
+}
+
 // The item field never blocks on a menu match — whatever is typed is used
 // as the item name. The dropdown is just a type-ahead convenience on top.
 // Every item is half/full, so there's no per-item size list to track.
@@ -157,7 +179,8 @@ function renderSizeOptions() {
     btn.textContent = size === 'half' ? 'Half' : 'Full';
     btn.setAttribute('aria-checked', String(size === selectedSize));
     btn.addEventListener('click', () => {
-      selectedSize = size;
+      // Tapping the selected size again clears it — size is optional.
+      selectedSize = selectedSize === size ? null : size;
       renderSizeOptions();
       updateSubmitButtonState();
     });
@@ -165,17 +188,18 @@ function renderSizeOptions() {
   }
 }
 
-// The entry form currently holds a complete item (name typed + size chosen).
+// The entry form currently holds a complete item (name typed; size is optional).
 function entryReady() {
-  return !!(els.itemSearch.value.trim() && selectedSize);
+  return !!els.itemSearch.value.trim();
 }
 
 function updateSubmitButtonState() {
   // Restaurant and order number belong to the whole order, not to each item.
   const restaurantOk = restaurantNames.length === 0 || (!!selectedRestaurant && !!els.orderNumber.value.trim());
+  const orderOk = restaurantOk && !!selectedPlatform;
   els.addItemBtn.disabled = !entryReady();
   // A complete entry that hasn't been added yet is sent along with the cart.
-  els.submitOrderBtn.disabled = !(restaurantOk && (cart.length > 0 || entryReady()));
+  els.submitOrderBtn.disabled = !(orderOk && (cart.length > 0 || entryReady()));
 }
 
 els.itemSearch.addEventListener('input', () => {
@@ -210,7 +234,7 @@ els.qtyPlus.addEventListener('click', () => {
 function takeEntry() {
   const item = {
     name: els.itemSearch.value.trim(),
-    size: selectedSize,
+    size: selectedSize || undefined,
     qty,
     note: els.itemNote.value.trim() || undefined,
   };
@@ -251,7 +275,7 @@ function renderCart() {
     info.className = 'order-item-info';
     const name = document.createElement('span');
     name.className = 'order-item-name';
-    name.textContent = `${item.qty}x ${item.name} (${item.size})`;
+    name.textContent = `${item.qty}x ${item.name}${item.size ? ` (${item.size})` : ''}`;
     info.appendChild(name);
     if (item.note) {
       const note = document.createElement('span');
@@ -291,11 +315,12 @@ els.submitOrderBtn.addEventListener('click', () => {
     orderId,
     restaurant: selectedRestaurant || undefined,
     orderNumber: els.orderNumber.value.trim() || undefined,
+    platform: selectedPlatform || undefined,
     items,
     createdAt: new Date().toISOString(),
   };
 
-  const record = { orderId, restaurant: selectedRestaurant, orderNumber: order.orderNumber, items, status: 'sent', sentAt: Date.now() };
+  const record = { orderId, restaurant: selectedRestaurant, platform: selectedPlatform, orderNumber: order.orderNumber, items, status: 'sent', sentAt: Date.now() };
   record.timeoutId = setTimeout(() => flagUnconfirmed(orderId), UNCONFIRMED_TIMEOUT_MS);
   orders.set(orderId, record);
 
@@ -313,7 +338,7 @@ els.submitOrderBtn.addEventListener('click', () => {
     console.error('No relay connection available — order kept locally only.');
   }
 
-  // A new order needs its own number; the restaurant stays selected.
+  // A new order needs its own number; restaurant and platform stay selected.
   els.orderNumber.value = '';
   renderCart();
   updateSubmitButtonState();
@@ -357,8 +382,8 @@ function renderOrders() {
     info.className = 'order-item-info';
     const name = document.createElement('span');
     name.className = 'order-item-name';
-    const restaurantPrefix = (record.restaurant ? `[${record.restaurant}] ` : '') + (record.orderNumber ? `#${record.orderNumber} ` : '');
-    name.textContent = restaurantPrefix + record.items.map((i) => `${i.qty}x ${i.name} (${i.size})`).join(', ');
+    const restaurantPrefix = (record.restaurant ? `[${record.restaurant}] ` : '') + (record.platform ? `${record.platform} ` : '') + (record.orderNumber ? `#${record.orderNumber} ` : '');
+    name.textContent = restaurantPrefix + record.items.map((i) => `${i.qty}x ${i.name}${i.size ? ` (${i.size})` : ''}`).join(', ');
     const meta = document.createElement('span');
     meta.className = 'order-item-meta';
     meta.textContent = record.items.filter((i) => i.note).map((i) => `${i.name}: ${i.note}`).join(' · ') || '—';
@@ -403,6 +428,7 @@ function statusLabel(status) {
 loadMenu();
 renderQty();
 renderSizeOptions();
+renderPlatformOptions();
 renderCart();
 renderOrders();
 

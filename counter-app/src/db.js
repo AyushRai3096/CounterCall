@@ -17,6 +17,8 @@ db.exec(`
     origin_device_id TEXT,
     restaurant TEXT,
     order_number TEXT,
+    platform TEXT,
+    otp TEXT,
     items_json TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('pending', 'printing', 'printed', 'error')),
     print_attempts INTEGER NOT NULL DEFAULT 0,
@@ -30,16 +32,16 @@ db.exec(`
 // CREATE TABLE IF NOT EXISTS won't add columns to a database file created by an
 // older version, so add any that are missing.
 const existingColumns = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
-for (const [name, type] of [['restaurant', 'TEXT'], ['order_number', 'TEXT'], ['kot_number', 'INTEGER']]) {
+for (const [name, type] of [['restaurant', 'TEXT'], ['order_number', 'TEXT'], ['kot_number', 'INTEGER'], ['platform', 'TEXT'], ['otp', 'TEXT']]) {
   if (!existingColumns.includes(name)) db.exec(`ALTER TABLE orders ADD COLUMN ${name} ${type}`);
 }
 
 const stmts = {
   insertIfNotExists: db.prepare(`
     INSERT OR IGNORE INTO orders
-      (order_id, origin_device_id, restaurant, order_number, kot_number, items_json, status, print_attempts, created_at, updated_at)
+      (order_id, origin_device_id, restaurant, order_number, platform, otp, kot_number, items_json, status, print_attempts, created_at, updated_at)
     VALUES
-      (@orderId, @originDeviceId, @restaurant, @orderNumber, @kotNumber, @itemsJson, 'pending', 0, @now, @now)
+      (@orderId, @originDeviceId, @restaurant, @orderNumber, @platform, @otp, @kotNumber, @itemsJson, 'pending', 0, @now, @now)
   `),
   get: db.prepare('SELECT * FROM orders WHERE order_id = ?'),
   nextKot: db.prepare("UPDATE meta SET value = value + 1 WHERE key = 'kot_number' RETURNING value"),
@@ -58,6 +60,8 @@ function rowToOrder(row) {
     originDeviceId: row.origin_device_id,
     restaurant: row.restaurant,
     orderNumber: row.order_number,
+    platform: row.platform,
+    otp: row.otp,
     kotNumber: row.kot_number,
     items: JSON.parse(row.items_json),
     status: row.status,
@@ -86,6 +90,8 @@ function insertOrder(order) {
       originDeviceId: order.originDeviceId || null,
       restaurant: order.restaurant || null,
       orderNumber: order.orderNumber || null,
+      platform: order.platform || null,
+      otp: order.otp || null,
       kotNumber,
       itemsJson: JSON.stringify(order.items || []),
       now,

@@ -3,8 +3,12 @@
 // KOT (Kitchen Order Ticket) template, copied verbatim from KOT_TEMPLATE_SPEC.md
 // (80 mm thermal roll, tuned by hand against real printouts). Do NOT restyle,
 // re-space or change fonts/sizes/column widths. The only deliberate change from
-// the spec are two header lines: "Delivery" instead of "Dine In", and
-// "Order No: <number entered on the phone>" instead of "Table No".
+// the spec: "Delivery" instead of "Dine In", and the header/footer now follow
+// the Zomato/Swiggy aggregator KOT ("<Platform> : <order id>", fixed Customer
+// Notes / Payment Status lines, and a Code 128 pickup barcode of the order id). Older orders with no
+// platform still print "Order No: n" and no barcode.
+
+const { code128Svg } = require('./code128');
 
 const esc = (v) =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -36,8 +40,13 @@ function buildKotText(kot) {
   <div class="k-head">
     <div>${when.full}</div>
     <div>KOT - ${kot.kot_number}</div>
+    ${
+      kot.platform
+        ? `<div class="bold">${esc(kot.platform)} : ${esc(kot.order_number ?? '-')}</div>`
+        : ''
+    }
     <div class="bold">Delivery</div>
-    <div class="bold">Order No: ${esc(kot.order_number ?? '-')}</div>
+    ${kot.platform ? '' : `<div class="bold">Order No: ${esc(kot.order_number ?? '-')}</div>`}
   </div>
 
   <div class="dotted"></div>
@@ -52,6 +61,23 @@ function buildKotText(kot) {
     </thead>
     <tbody>${rows}</tbody>
   </table>
+  ${
+    kot.platform
+      ? `<div class="dotted"></div>
+  <div class="k-notes">Customer Notes: Don't send cutlery</div>
+  <div class="k-pay"><span class="bold">Payment Status :</span> Online Paid</div>`
+      : ''
+  }
+  ${
+    kot.platform && kot.order_number
+      ? `<div class="k-foot">
+    <div class="k-scan">Scan to Mark food ready</div>
+    ${code128Svg(kot.order_number)}
+    <div class="k-code">${esc(kot.order_number)}</div>
+    <div class="k-scan">Pickup barcode for ${esc(kot.platform)} delivery partner</div>
+  </div>`
+      : ''
+  }
 </div>`;
 }
 
@@ -84,6 +110,11 @@ const STYLES = `
   .k-table thead .k-item { font-weight: 400; }
   .k-note { width: 22%; text-align: center; }
   .k-qty  { width: 20%; text-align: center; }
+  .k-notes { font-size: 15px; font-weight: 700; margin-top: 4px; line-height: 1.25; }
+  .k-pay { font-size: 12px; margin-top: 2px; }
+  .k-foot { margin-top: 6px; }
+  .k-scan { font-size: 10px; font-weight: 700; margin: 2px 0; }
+  .k-code { font-size: 12px; text-align: center; margin: 1px 0 3px; }
 `;
 
 function toPrintableHtml(body, title) {

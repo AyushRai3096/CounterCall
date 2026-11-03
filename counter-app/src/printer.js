@@ -33,6 +33,7 @@ const PAGE_WIDTH_MICRONS = 80000; // 80mm
 
 function estimateHeightMm(order) {
   const HEADER_MM = 30;
+  const FOOTER_MM = order.platform ? 22 : 0; // pickup barcode block
   const TAIL_MM = 55; // the template's own bottom padding — always reserved
   const NAME_COL_CHARS_PER_LINE = 16;
   const NOTE_COL_CHARS_PER_LINE = 10;
@@ -44,7 +45,7 @@ function estimateHeightMm(order) {
     return sum + Math.max(nameLines, noteLines) * MM_PER_LINE;
   }, 0);
 
-  return Math.ceil(HEADER_MM + itemsMm + TAIL_MM);
+  return Math.ceil(HEADER_MM + FOOTER_MM + itemsMm + TAIL_MM);
 }
 
 // Maps our order onto the KOT data contract. Each item carries its own note,
@@ -54,6 +55,7 @@ function toKot(order) {
     created_at: order.createdAt,
     kot_number: order.kotNumber,
     order_number: order.orderNumber,
+    platform: order.platform,
     items: order.items.map((i) => ({
       item_name: i.size ? `${i.name} (${cap(i.size)})` : i.name,
       note: i.note,

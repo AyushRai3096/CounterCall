@@ -167,6 +167,17 @@ collapsing the *protocol boundary* (still two logical sides talking
 Socket.io) kept the change low-risk — the already-tested reconnect
 logic, retry rules, and event handling needed zero changes.
 
+**Funnel keep-alive + tray Restart** (added after the counter PC kept
+losing Funnel while the app stayed up, needing a manual Tailscale stop +
+exe double-click): `ensureFunnel()` now does `funnel reset`, retries
+`funnel --bg` for ~2 min at startup (starting `tailscale-ipn.exe` if it
+never comes up), then re-applies it every 60s for the life of the app
+(idempotent; logs only on state change). The tray **Restart** item now
+calls `app.relaunch()` + `app.exit(0)` itself instead of relying on the
+watchdog, so it works even if the watchdog loop/Startup shortcut is gone —
+the manager's one reliable recovery action. The watchdog is only a crash
+backstop.
+
 **Tailscale Funnel auto-enable** (`counter-app/src/tailscale.js`,
 `ensureFunnel()`, called from `main()`): best-effort, not a substitute
 for Tailscale's own one-time setup. It looks for an already-installed
@@ -264,6 +275,18 @@ a sister project, same restaurant/printer — brought in as a future styling
 reference for the KOT (a merge was tried and reverted; "we will change it
 later" per the user). CounterCall has no billing feature and doesn't
 implement that bill; don't act on that file until asked again.
+
+**Aggregator ticket layout (Zomato/Swiggy).** The PWA has a required
+**Platform** toggle (Zomato | Swiggy); the order payload carries `platform`
+(SQLite `platform`/`otp` columns exist from migration; `otp` is unused — the
+user dropped the OTP field). The ticket header is `<Platform> : <Order No>` +
+`Delivery`, then fixed lines `Customer Notes: Don't send cutlery` and
+`Payment Status : Online Paid`, then a footer with "Scan to Mark food ready",
+a Code 128 barcode of the Order No (`src/code128.js`, inline SVG) and
+"Pickup barcode for <Platform> delivery partner". Table fonts/spacing/columns
+are unchanged. Orders with no `platform` (old queued rows) print the previous
+`Order No: n` header and nothing else new. The reference tickets' Reward Type
+line is deliberately not printed.
 
 **Printing is via Electron's own native print pipeline** (`win.webContents.print()`
 in `counter-app/src/printer.js`) — not ESC/POS, and (as of `counter-app`)
@@ -385,9 +408,13 @@ forcing websocket-only.
   code change. The order payload carries `restaurant` (the
   selected name); counter-app stores it (`db.js`) but the ticket
   deliberately does NOT print the restaurant name (the user said so).
-  Every menu item is half/full uniformly now (no more per-item `sizes`
-  list) — don't reintroduce per-item size restrictions without being
-  asked.
+  Every menu item offers Half/Full uniformly (no per-item `sizes` list —
+  don't reintroduce one without being asked), but **size is optional**:
+  an item can be added with no size (tap a selected size again to clear
+  it), `size` is then omitted from the payload and the KOT prints just
+  the name. Item names in `menu.json` follow the Zomato listings
+  (`Menu-data*.xlsx` in the repo root); item `id`s are stable and were
+  not changed when names were aligned.
 - **Editing `menu.json` needs no cache-version bump or redeploy.** The
   service worker is network-first, so item/restaurant list changes
   reach already-installed devices on next load while online — see
@@ -395,7 +422,7 @@ forcing websocket-only.
   etc.) need a `CACHE_NAME` bump.
 - **An order has one or more items, each with its own note.** The form is
   the order-level card (restaurant + Order No, both required, set once per order
-  — not per item), then item → half/full → qty → note → **Add item**, repeated,
+  — not per item), then item → half/full (optional) → qty → note → **Add item**, repeated,
   then **Send order** (a complete item still in the form is included on send).
   Items are `{ name, size, qty, note? }`; there is NO order-level notes field
   (the KOT's "Special Note" column is per item). History: it was multi-item,
