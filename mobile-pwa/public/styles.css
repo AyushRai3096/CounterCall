@@ -120,6 +120,9 @@ main {
   font-weight: 600;
 }
 .toggle-group button:disabled { opacity: 0.5; }
+/* Size has long labels (e.g. "Half (500 ML)(Serves 2-3)"): size to content and wrap onto more rows. */
+#size-options { flex-wrap: wrap; }
+#size-options button { flex: 1 1 auto; padding: 10px 12px; }
 
 .stepper {
   display: flex;

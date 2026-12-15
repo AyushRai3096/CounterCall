@@ -144,10 +144,16 @@ function encodeValues(text) {
   return values;
 }
 
-/** Returns an inline <svg> string; width is 100% of its container, bars scale to fit. */
+/**
+ * Returns an inline <svg> string at a fixed bar width, left-aligned: 1px per module
+ * (~0.26 mm, as on the real Zomato tickets), 1.5px for long codes (like Swiggy's
+ * 15-digit ones). Stretching to the container made short order numbers print with
+ * very wide bars and gaps.
+ */
 function code128Svg(text, heightPx = 40) {
   const bits = encodeValues(text).map((v) => PATTERNS[v]).join('') + STOP;
-  const quiet = 10;
+  const module = bits.length <= 100 ? 1 : 1.5;
+  const quiet = 10; // modules of blank on each side; the real tickets indent the bars from the text by this much
   let rects = '';
   for (let i = 0; i < bits.length; ) {
     if (bits[i] === '1') {
@@ -159,7 +165,7 @@ function code128Svg(text, heightPx = 40) {
   }
   const w = bits.length + quiet * 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 1" preserveAspectRatio="none" ` +
-    `style="width:100%;height:${heightPx}px;display:block" shape-rendering="crispEdges" fill="#000">${rects}</svg>`;
+    `style="width:${w * module}px;height:${heightPx}px;display:block" shape-rendering="crispEdges" fill="#000">${rects}</svg>`;
 }
 
 module.exports = { code128Svg, encodeValues };

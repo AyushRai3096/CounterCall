@@ -72,8 +72,10 @@ function buildKotText(kot) {
     kot.platform && kot.order_number
       ? `<div class="k-foot">
     <div class="k-scan">Scan to Mark food ready</div>
-    ${code128Svg(kot.order_number)}
-    <div class="k-code">${esc(kot.order_number)}</div>
+    <div class="k-bc">
+      ${code128Svg(kot.order_number)}
+      <div class="k-code">${esc(kot.order_number)}</div>
+    </div>
     <div class="k-scan">Pickup barcode for ${esc(kot.platform)} delivery partner</div>
   </div>`
       : ''
@@ -114,6 +116,7 @@ const STYLES = `
   .k-pay { font-size: 12px; margin-top: 2px; }
   .k-foot { margin-top: 6px; }
   .k-scan { font-size: 10px; font-weight: 700; margin: 2px 0; }
+  .k-bc { display: inline-block; }
   .k-code { font-size: 12px; text-align: center; margin: 1px 0 3px; }
 `;
 

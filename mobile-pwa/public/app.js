@@ -30,7 +30,7 @@ let selectedMenuItem = null;
 let selectedSize = null;
 // Which aggregator the order came from — drives the ticket header/footer.
 // Required, like restaurant and order number.
-const PLATFORMS = ['Zomato', 'Swiggy'];
+const PLATFORMS = ['Zomato', 'Swiggy', 'Ownly', 'Vezito'];
 let selectedPlatform = null;
 let qty = 1;
 // Items added to the order being built: [{ name, size, qty, note }]
@@ -134,7 +134,18 @@ function renderPlatformOptions() {
 // The item field never blocks on a menu match — whatever is typed is used
 // as the item name. The dropdown is just a type-ahead convenience on top.
 // Every item is half/full, so there's no per-item size list to track.
-const SIZES = ['half', 'full'];
+const SIZES = [
+  'half',
+  'full',
+  'regular',
+  'Regular (300 ML)(Serves-1)',
+  'Half (500 ML)(Serves 2-3)',
+  'Full (750 ML)(Serves 3-4)',
+  'Half (5 Pcs)',
+  'Full (10 Pcs)',
+  'Half (2 Pcs)',
+  'Full (4 Pcs)'
+];
 
 function renderItemResults(query) {
   const q = query.trim().toLowerCase();
@@ -176,7 +187,7 @@ function renderSizeOptions() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.role = 'radio';
-    btn.textContent = size === 'half' ? 'Half' : 'Full';
+    btn.textContent = size.charAt(0).toUpperCase() + size.slice(1);
     btn.setAttribute('aria-checked', String(size === selectedSize));
     btn.addEventListener('click', () => {
       // Tapping the selected size again clears it — size is optional.

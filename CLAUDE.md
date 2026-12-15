@@ -277,12 +277,12 @@ later" per the user). CounterCall has no billing feature and doesn't
 implement that bill; don't act on that file until asked again.
 
 **Aggregator ticket layout (Zomato/Swiggy).** The PWA has a required
-**Platform** toggle (Zomato | Swiggy); the order payload carries `platform`
+**Platform** toggle (Zomato | Swiggy | Ownly | Vezito — the `PLATFORMS` array in `app.js`; the ticket prints whatever name is sent, so the layout is the same for all four); the order payload carries `platform`
 (SQLite `platform`/`otp` columns exist from migration; `otp` is unused — the
 user dropped the OTP field). The ticket header is `<Platform> : <Order No>` +
 `Delivery`, then fixed lines `Customer Notes: Don't send cutlery` and
 `Payment Status : Online Paid`, then a footer with "Scan to Mark food ready",
-a Code 128 barcode of the Order No (`src/code128.js`, inline SVG) and
+a Code 128 barcode of the Order No (`src/code128.js`, inline SVG, fixed 2px-per-module width, left-aligned — it was once stretched to 100% width, which printed short order numbers with huge gaps; don't go back to that) and
 "Pickup barcode for <Platform> delivery partner". Table fonts/spacing/columns
 are unchanged. Orders with no `platform` (old queued rows) print the previous
 `Order No: n` header and nothing else new. The reference tickets' Reward Type
@@ -408,7 +408,7 @@ forcing websocket-only.
   code change. The order payload carries `restaurant` (the
   selected name); counter-app stores it (`db.js`) but the ticket
   deliberately does NOT print the restaurant name (the user said so).
-  Every menu item offers Half/Full uniformly (no per-item `sizes` list —
+  Every menu item offers Half/Full/Regular plus the volume-labelled Regular (300 ML)/Half (500 ML)/Full (750 ML) and Half (5 Pcs)/Full (10 Pcs) and Half (2 Pcs)/Full (4 Pcs) sizes uniformly (`SIZES` in `app.js`; the label itself is sent as `size` and printed in the ticket's parentheses) (no per-item `sizes` list —
   don't reintroduce one without being asked), but **size is optional**:
   an item can be added with no size (tap a selected size again to clear
   it), `size` is then omitted from the payload and the KOT prints just
